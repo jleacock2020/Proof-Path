@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "nsNHSGvDK2ru_qSNc1b_k"
+uri = "file://.local/outputs/Proof-Path.pptx"
+type = "slides"
+title = "Proof Path.pptx"

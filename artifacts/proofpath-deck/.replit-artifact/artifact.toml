@@ -1,0 +1,27 @@
+kind = "slides"
+previewPath = "/proofpath-deck/"
+title = "ProofPath Deck"
+version = "1.0.0"
+id = "artifacts/proofpath-deck"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/proofpath-deck/" ]
+localPort = 25591
+
+[services.development]
+run = "pnpm --filter @workspace/proofpath-deck run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/proofpath-deck", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/proofpath-deck/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25591"
+BASE_PATH = "/proofpath-deck/"

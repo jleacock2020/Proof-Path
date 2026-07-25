@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "ProofPath"
+version = "1.0.0"
+id = "artifacts/proofpath"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25348
+
+[services.development]
+run = "pnpm --filter @workspace/proofpath run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/proofpath", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/proofpath/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25348"
+BASE_PATH = "/"

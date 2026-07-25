@@ -3,20 +3,30 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: ProofPath - Blockchain credential verification on Monad
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: organizations
+    description: Issuing organization management
+  - name: recipients
+    description: Credential recipient management
+  - name: credentials
+    description: Credential issuance and management
+  - name: verifications
+    description: Credential verification
+  - name: dashboard
+    description: Dashboard statistics and activity
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +34,303 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /organizations:
+    get:
+      operationId: listOrganizations
+      tags: [organizations]
+      summary: List all organizations
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Organization"
+    post:
+      operationId: createOrganization
+      tags: [organizations]
+      summary: Create an organization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Organization"
+
+  /organizations/{id}:
+    get:
+      operationId: getOrganization
+      tags: [organizations]
+      summary: Get organization by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Organization"
+        "404":
+          description: Not found
+
+  /organizations/{id}/stats:
+    get:
+      operationId: getOrganizationStats
+      tags: [organizations]
+      summary: Get statistics for an organization
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationStats"
+
+  /recipients:
+    get:
+      operationId: listRecipients
+      tags: [recipients]
+      summary: List all recipients
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Recipient"
+    post:
+      operationId: createRecipient
+      tags: [recipients]
+      summary: Create a recipient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecipientInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recipient"
+
+  /recipients/{id}:
+    get:
+      operationId: getRecipient
+      tags: [recipients]
+      summary: Get recipient by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recipient"
+
+  /credentials:
+    get:
+      operationId: listCredentials
+      tags: [credentials]
+      summary: List credentials with optional filters
+      parameters:
+        - name: organizationId
+          in: query
+          schema:
+            type: integer
+        - name: recipientId
+          in: query
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Credential"
+    post:
+      operationId: issueCredential
+      tags: [credentials]
+      summary: Issue a new credential
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CredentialInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Credential"
+
+  /credentials/recent:
+    get:
+      operationId: getRecentCredentials
+      tags: [credentials]
+      summary: Get recently issued credentials
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Credential"
+
+  /credentials/{id}:
+    get:
+      operationId: getCredential
+      tags: [credentials]
+      summary: Get credential by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Credential"
+        "404":
+          description: Not found
+
+  /credentials/{id}/revoke:
+    post:
+      operationId: revokeCredential
+      tags: [credentials]
+      summary: Revoke a credential
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevokeInput"
+      responses:
+        "200":
+          description: Revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Credential"
+
+  /verify:
+    post:
+      operationId: verifyCredential
+      tags: [verifications]
+      summary: Verify a credential by ID or blockchain transaction hash
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyInput"
+      responses:
+        "200":
+          description: Verification result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerificationResult"
+
+  /verifications:
+    get:
+      operationId: listVerifications
+      tags: [verifications]
+      summary: List verification records
+      parameters:
+        - name: credentialId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Verification"
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get platform-wide dashboard statistics
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /dashboard/activity:
+    get:
+      operationId: getDashboardActivity
+      tags: [dashboard]
+      summary: Get recent activity feed
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +341,258 @@ components:
       required:
         - status
 
+    Organization:
+      type: object
+      required: [id, name, walletAddress, verified, credentialCount, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        walletAddress:
+          type: string
+        logoUrl:
+          type: ["string", "null"]
+        website:
+          type: ["string", "null"]
+        verified:
+          type: boolean
+        credentialCount:
+          type: integer
+        createdAt:
+          type: string
+
+    OrganizationInput:
+      type: object
+      required: [name, walletAddress]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        walletAddress:
+          type: string
+        logoUrl:
+          type: string
+        website:
+          type: string
+
+    OrganizationStats:
+      type: object
+      required:
+        [
+          totalIssued,
+          activeCredentials,
+          revokedCredentials,
+          totalVerifications,
+          recentIssued,
+        ]
+      properties:
+        totalIssued:
+          type: integer
+        activeCredentials:
+          type: integer
+        revokedCredentials:
+          type: integer
+        totalVerifications:
+          type: integer
+        recentIssued:
+          type: integer
+
+    Recipient:
+      type: object
+      required: [id, name, walletAddress, credentialCount, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: ["string", "null"]
+        walletAddress:
+          type: string
+        credentialCount:
+          type: integer
+        createdAt:
+          type: string
+
+    RecipientInput:
+      type: object
+      required: [name, walletAddress]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        walletAddress:
+          type: string
+
+    Credential:
+      type: object
+      required:
+        [
+          id,
+          title,
+          credentialType,
+          status,
+          organizationId,
+          recipientId,
+          organizationName,
+          recipientName,
+          recipientWallet,
+          blockchainTxHash,
+          issuedAt,
+          createdAt,
+        ]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        credentialType:
+          type: string
+        status:
+          type: string
+        organizationId:
+          type: integer
+        recipientId:
+          type: integer
+        organizationName:
+          type: string
+        recipientName:
+          type: string
+        recipientWallet:
+          type: string
+        blockchainTxHash:
+          type: string
+        blockchainTokenId:
+          type: ["string", "null"]
+        skills:
+          type: ["string", "null"]
+        grade:
+          type: ["string", "null"]
+        issuedAt:
+          type: string
+        expiresAt:
+          type: ["string", "null"]
+        revokedAt:
+          type: ["string", "null"]
+        revokeReason:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    CredentialInput:
+      type: object
+      required: [title, credentialType, organizationId, recipientId]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        credentialType:
+          type: string
+        organizationId:
+          type: integer
+        recipientId:
+          type: integer
+        skills:
+          type: string
+        grade:
+          type: string
+        issuedAt:
+          type: string
+        expiresAt:
+          type: string
+
+    RevokeInput:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+
+    VerifyInput:
+      type: object
+      properties:
+        credentialId:
+          type: integer
+        txHash:
+          type: string
+        verifierEmail:
+          type: string
+
+    VerificationResult:
+      type: object
+      required: [valid, status, message]
+      properties:
+        valid:
+          type: boolean
+        status:
+          type: string
+        message:
+          type: string
+        credential:
+          $ref: "#/components/schemas/Credential"
+
+    Verification:
+      type: object
+      required: [id, credentialId, result, verifiedAt]
+      properties:
+        id:
+          type: integer
+        credentialId:
+          type: integer
+        verifierEmail:
+          type: ["string", "null"]
+        result:
+          type: string
+        verifiedAt:
+          type: string
+
+    DashboardStats:
+      type: object
+      required:
+        [
+          totalCredentials,
+          totalOrganizations,
+          totalRecipients,
+          totalVerifications,
+          activeCredentials,
+          revokedCredentials,
+          verificationsToday,
+        ]
+      properties:
+        totalCredentials:
+          type: integer
+        totalOrganizations:
+          type: integer
+        totalRecipients:
+          type: integer
+        totalVerifications:
+          type: integer
+        activeCredentials:
+          type: integer
+        revokedCredentials:
+          type: integer
+        verificationsToday:
+          type: integer
+
+    ActivityItem:
+      type: object
+      required: [id, type, title, description, timestamp]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        timestamp:
+          type: string

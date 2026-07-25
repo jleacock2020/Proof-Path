@@ -1,0 +1,1 @@
+- [ProofPath API security hardening](proofpath-api-security.md) — security fixes applied in session; key patterns to preserve going forward.

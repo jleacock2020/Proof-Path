@@ -8,6 +8,7 @@ import {
   RevokeCredentialParams,
   RevokeCredentialBody,
 } from "@workspace/api-zod";
+import { sanitizeObject, formatZodError } from "../lib/sanitize";
 import crypto from "crypto";
 
 const router: IRouter = Router();
@@ -50,7 +51,7 @@ router.get("/credentials/recent", async (_req, res): Promise<void> => {
 router.get("/credentials", async (req, res): Promise<void> => {
   const params = ListCredentialsQueryParams.safeParse(req.query);
   if (!params.success) {
-    res.status(400).json({ error: params.error.message });
+    res.status(400).json({ error: formatZodError(params.error) });
     return;
   }
 
@@ -81,28 +82,49 @@ router.get("/credentials", async (req, res): Promise<void> => {
 router.post("/credentials", async (req, res): Promise<void> => {
   const parsed = IssueCredentialBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: formatZodError(parsed.error) });
+    return;
+  }
+
+  // Sanitize all string inputs to prevent stored XSS
+  const data = sanitizeObject(parsed.data);
+
+  // Validate referenced org and recipient exist
+  const [org] = await db
+    .select({ id: organizationsTable.id })
+    .from(organizationsTable)
+    .where(eq(organizationsTable.id, data.organizationId));
+  if (!org) {
+    res.status(400).json({ error: "organizationId: Organization not found" });
+    return;
+  }
+
+  const [recipient] = await db
+    .select({ id: recipientsTable.id })
+    .from(recipientsTable)
+    .where(eq(recipientsTable.id, data.recipientId));
+  if (!recipient) {
+    res.status(400).json({ error: "recipientId: Recipient not found" });
     return;
   }
 
   // Simulate Monad blockchain tx hash
-  const txHash =
-    "0x" + crypto.randomBytes(32).toString("hex");
+  const txHash = "0x" + crypto.randomBytes(32).toString("hex");
   const tokenId = String(Math.floor(Math.random() * 1000000));
 
-  const issuedAt = parsed.data.issuedAt ? new Date(parsed.data.issuedAt) : new Date();
-  const expiresAt = parsed.data.expiresAt ? new Date(parsed.data.expiresAt) : undefined;
+  const issuedAt = data.issuedAt ? new Date(data.issuedAt) : new Date();
+  const expiresAt = data.expiresAt ? new Date(data.expiresAt) : undefined;
 
   const [cred] = await db
     .insert(credentialsTable)
     .values({
-      title: parsed.data.title,
-      description: parsed.data.description,
-      credentialType: parsed.data.credentialType,
-      organizationId: parsed.data.organizationId,
-      recipientId: parsed.data.recipientId,
-      skills: parsed.data.skills,
-      grade: parsed.data.grade,
+      title: data.title,
+      description: data.description,
+      credentialType: data.credentialType,
+      organizationId: data.organizationId,
+      recipientId: data.recipientId,
+      skills: data.skills,
+      grade: data.grade,
       issuedAt,
       expiresAt,
       blockchainTxHash: txHash,
@@ -119,7 +141,7 @@ router.get("/credentials/:id", async (req, res): Promise<void> => {
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = GetCredentialParams.safeParse({ id: parseInt(raw, 10) });
   if (!params.success) {
-    res.status(400).json({ error: params.error.message });
+    res.status(400).json({ error: "id: Must be a valid integer" });
     return;
   }
 
@@ -141,13 +163,28 @@ router.post("/credentials/:id/revoke", async (req, res): Promise<void> => {
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = RevokeCredentialParams.safeParse({ id: parseInt(rawId, 10) });
   if (!params.success) {
-    res.status(400).json({ error: params.error.message });
+    res.status(400).json({ error: "id: Must be a valid integer" });
     return;
   }
 
   const body = RevokeCredentialBody.safeParse(req.body);
   if (!body.success) {
-    res.status(400).json({ error: body.error.message });
+    res.status(400).json({ error: formatZodError(body.error) });
+    return;
+  }
+
+  // Check the credential exists and is revocable
+  const [existing] = await db
+    .select({ status: credentialsTable.status })
+    .from(credentialsTable)
+    .where(eq(credentialsTable.id, params.data.id));
+
+  if (!existing) {
+    res.status(404).json({ error: "Credential not found" });
+    return;
+  }
+  if (existing.status === "revoked") {
+    res.status(409).json({ error: "Credential is already revoked" });
     return;
   }
 
@@ -156,7 +193,7 @@ router.post("/credentials/:id/revoke", async (req, res): Promise<void> => {
     .set({
       status: "revoked",
       revokedAt: new Date(),
-      revokeReason: body.data.reason,
+      revokeReason: sanitizeObject(body.data.reason),
     })
     .where(eq(credentialsTable.id, params.data.id))
     .returning();

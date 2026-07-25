@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import { db, credentialsTable, verificationsTable, organizationsTable, recipientsTable } from "@workspace/db";
 import { VerifyCredentialBody, ListVerificationsQueryParams } from "@workspace/api-zod";
+import { sanitizeObject, formatZodError } from "../lib/sanitize";
 
 const router: IRouter = Router();
 
@@ -30,28 +31,29 @@ async function buildCredentialResponse(cred: typeof credentialsTable.$inferSelec
 router.post("/verify", async (req, res): Promise<void> => {
   const parsed = VerifyCredentialBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: formatZodError(parsed.error) });
     return;
   }
 
+  const data = sanitizeObject(parsed.data);
+
   let cred: typeof credentialsTable.$inferSelect | undefined;
 
-  if (parsed.data.credentialId != null) {
+  if (data.credentialId != null) {
     const [found] = await db
       .select()
       .from(credentialsTable)
-      .where(eq(credentialsTable.id, parsed.data.credentialId));
+      .where(eq(credentialsTable.id, data.credentialId));
     cred = found;
-  } else if (parsed.data.txHash) {
+  } else if (data.txHash) {
     const [found] = await db
       .select()
       .from(credentialsTable)
-      .where(eq(credentialsTable.blockchainTxHash, parsed.data.txHash));
+      .where(eq(credentialsTable.blockchainTxHash, data.txHash));
     cred = found;
   }
 
   if (!cred) {
-    // Log failed verification
     res.json({
       valid: false,
       status: "not_found",
@@ -60,14 +62,14 @@ router.post("/verify", async (req, res): Promise<void> => {
     return;
   }
 
-  // Check status
+  // Determine validity
   let result: string;
   let valid = false;
   let message = "";
 
   if (cred.status === "revoked") {
     result = "revoked";
-    message = `This credential was revoked${cred.revokeReason ? `: ${cred.revokeReason}` : "."}`;
+    message = `This credential was revoked${cred.revokeReason ? ": " + cred.revokeReason : "."}`;
   } else if (cred.expiresAt && cred.expiresAt < new Date()) {
     result = "expired";
     message = "This credential has expired.";
@@ -83,24 +85,19 @@ router.post("/verify", async (req, res): Promise<void> => {
   // Record the verification
   await db.insert(verificationsTable).values({
     credentialId: cred.id,
-    verifierEmail: parsed.data.verifierEmail ?? null,
+    verifierEmail: data.verifierEmail ?? null,
     result,
   });
 
   const credResponse = await buildCredentialResponse(cred);
 
-  res.json({
-    valid,
-    status: result,
-    message,
-    credential: credResponse,
-  });
+  res.json({ valid, status: result, message, credential: credResponse });
 });
 
 router.get("/verifications", async (req, res): Promise<void> => {
   const params = ListVerificationsQueryParams.safeParse(req.query);
   if (!params.success) {
-    res.status(400).json({ error: params.error.message });
+    res.status(400).json({ error: formatZodError(params.error) });
     return;
   }
 

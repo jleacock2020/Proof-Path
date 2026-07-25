@@ -6,12 +6,49 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { StatusBadge } from '@/components/status-badge';
 import { BlockchainHash } from '@/components/blockchain-hash';
 import { WalletAddress } from '@/components/wallet-address';
 import { useVerifyCredential } from '@workspace/api-client-react';
-import { Search, ShieldCheck, CheckCircle2, XCircle, AlertCircle } from 'lucide-react';
+import { Search, ShieldCheck, CheckCircle2, XCircle, AlertCircle, ExternalLink, Clock } from 'lucide-react';
 import { format } from 'date-fns';
+import { EXPLORER_TX_URL } from '@/lib/wagmi';
+
+function VerifiedBanner({ status }: { status: string }) {
+  if (status === 'active') {
+    return (
+      <div className="flex flex-col items-center justify-center py-8 rounded-xl bg-secondary/10 border-2 border-secondary/40 mb-6">
+        <CheckCircle2 className="h-12 w-12 text-secondary mb-3" />
+        <div className="text-3xl font-black tracking-wide text-secondary">VERIFIED</div>
+        <p className="text-sm text-secondary/80 mt-1 font-medium">This credential is valid on the Monad blockchain</p>
+      </div>
+    );
+  }
+  if (status === 'revoked') {
+    return (
+      <div className="flex flex-col items-center justify-center py-8 rounded-xl bg-destructive/10 border-2 border-destructive/40 mb-6">
+        <XCircle className="h-12 w-12 text-destructive mb-3" />
+        <div className="text-3xl font-black tracking-wide text-destructive">REVOKED</div>
+        <p className="text-sm text-destructive/80 mt-1 font-medium">This credential has been revoked by the issuer</p>
+      </div>
+    );
+  }
+  if (status === 'expired') {
+    return (
+      <div className="flex flex-col items-center justify-center py-8 rounded-xl bg-muted border-2 border-border mb-6">
+        <Clock className="h-12 w-12 text-muted-foreground mb-3" />
+        <div className="text-3xl font-black tracking-wide text-muted-foreground">EXPIRED</div>
+        <p className="text-sm text-muted-foreground mt-1 font-medium">This credential has passed its expiry date</p>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col items-center justify-center py-8 rounded-xl bg-muted border-2 border-border mb-6">
+      <AlertCircle className="h-12 w-12 text-muted-foreground mb-3" />
+      <div className="text-3xl font-black tracking-wide text-muted-foreground">NOT FOUND</div>
+      <p className="text-sm text-muted-foreground mt-1 font-medium">No credential found with this ID or hash</p>
+    </div>
+  );
+}
 
 export default function Verify() {
   const [credentialId, setCredentialId] = useState('');
@@ -36,21 +73,6 @@ export default function Verify() {
     });
   };
 
-  const getStatusIcon = () => {
-    if (!verifyMutation.data) return null;
-
-    switch (verifyMutation.data.status) {
-      case 'active':
-        return <CheckCircle2 className="h-16 w-16 text-secondary" />;
-      case 'revoked':
-        return <XCircle className="h-16 w-16 text-destructive" />;
-      case 'expired':
-        return <AlertCircle className="h-16 w-16 text-muted-foreground" />;
-      default:
-        return <XCircle className="h-16 w-16 text-muted-foreground" />;
-    }
-  };
-
   return (
     <DashboardLayout>
       <PageHeader
@@ -67,7 +89,7 @@ export default function Verify() {
             <div>
               <h2 className="text-xl font-semibold">Blockchain Verification</h2>
               <p className="text-sm text-muted-foreground">
-                Enter a credential ID or transaction hash
+                Enter a credential ID or transaction hash — no account required
               </p>
             </div>
           </div>
@@ -77,7 +99,7 @@ export default function Verify() {
               <Label htmlFor="credential-id">Credential ID</Label>
               <Input
                 id="credential-id"
-                placeholder="Enter credential ID (e.g., 123)"
+                placeholder="Enter credential ID (e.g., 7)"
                 value={credentialId}
                 onChange={(e) => {
                   setCredentialId(e.target.value);
@@ -122,7 +144,7 @@ export default function Verify() {
                 data-testid="input-verifier-email"
               />
               <p className="text-xs text-muted-foreground">
-                This will be recorded in the verification history
+                Logged in the verification history for audit purposes
               </p>
             </div>
 
@@ -133,7 +155,7 @@ export default function Verify() {
               data-testid="button-verify"
             >
               <Search className="h-4 w-4" />
-              {verifyMutation.isPending ? 'Verifying...' : 'Verify Credential'}
+              {verifyMutation.isPending ? 'Verifying on Monad...' : 'Verify Credential'}
             </Button>
           </form>
         </Card>
@@ -146,87 +168,58 @@ export default function Verify() {
             transition={{ duration: 0.4 }}
           >
             <Card className="p-8">
-              <div className="text-center space-y-4 mb-8">
-                {getStatusIcon()}
-                <div>
-                  <h3 className="text-2xl font-bold mb-2">
-                    {verifyMutation.data.valid ? 'Credential Verified' : 'Verification Failed'}
-                  </h3>
-                  <p className="text-muted-foreground">{verifyMutation.data.message}</p>
-                </div>
-                <StatusBadge status={verifyMutation.data.status} />
-              </div>
+              {/* Big status banner */}
+              <VerifiedBanner status={verifyMutation.data.status} />
 
               {verifyMutation.data.credential && (
-                <div className="space-y-6 pt-6 border-t border-border">
-                  <div>
-                    <h4 className="font-semibold mb-4">Credential Details</h4>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div>
-                        <div className="text-sm text-muted-foreground mb-1">Title</div>
-                        <div className="font-medium">{verifyMutation.data.credential.title}</div>
+                <div className="space-y-6">
+                  {/* Credential title */}
+                  <div className="text-center pb-4 border-b border-border">
+                    <h3 className="text-xl font-bold">{verifyMutation.data.credential.title}</h3>
+                    <p className="text-sm text-muted-foreground mt-1">{verifyMutation.data.credential.credentialType}</p>
+                  </div>
+
+                  {/* Key details grid */}
+                  <div className="grid grid-cols-2 gap-6">
+                    <div className="space-y-1">
+                      <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Issued By</div>
+                      <div className="font-semibold">{verifyMutation.data.credential.organizationName}</div>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Recipient</div>
+                      <div className="font-semibold">{verifyMutation.data.credential.recipientName}</div>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Issued</div>
+                      <div className="font-medium">
+                        {format(new Date(verifyMutation.data.credential.issuedAt), 'MMMM d, yyyy')}
                       </div>
-                      <div>
-                        <div className="text-sm text-muted-foreground mb-1">Type</div>
-                        <div className="font-medium">{verifyMutation.data.credential.credentialType}</div>
-                      </div>
-                      <div>
-                        <div className="text-sm text-muted-foreground mb-1">Recipient</div>
-                        <div className="font-medium">{verifyMutation.data.credential.recipientName}</div>
-                      </div>
-                      <div>
-                        <div className="text-sm text-muted-foreground mb-1">Organization</div>
-                        <div className="font-medium">{verifyMutation.data.credential.organizationName}</div>
-                      </div>
-                      <div>
-                        <div className="text-sm text-muted-foreground mb-1">Issued</div>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Credential ID</div>
+                      <div className="font-mono font-medium">#{verifyMutation.data.credential.id ?? credentialId}</div>
+                    </div>
+                    {verifyMutation.data.credential.expiresAt && (
+                      <div className="space-y-1">
+                        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Expires</div>
                         <div className="font-medium">
-                          {format(new Date(verifyMutation.data.credential.issuedAt), 'PPP')}
+                          {format(new Date(verifyMutation.data.credential.expiresAt), 'MMMM d, yyyy')}
                         </div>
                       </div>
-                      {verifyMutation.data.credential.expiresAt && (
-                        <div>
-                          <div className="text-sm text-muted-foreground mb-1">Expires</div>
-                          <div className="font-medium">
-                            {format(new Date(verifyMutation.data.credential.expiresAt), 'PPP')}
-                          </div>
-                        </div>
-                      )}
-                    </div>
+                    )}
+                    {verifyMutation.data.credential.skills && (
+                      <div className="space-y-1">
+                        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Skills</div>
+                        <div className="font-medium">{verifyMutation.data.credential.skills}</div>
+                      </div>
+                    )}
                   </div>
 
-                  {verifyMutation.data.credential.description && (
-                    <div>
-                      <div className="text-sm text-muted-foreground mb-1">Description</div>
-                      <p className="text-sm">{verifyMutation.data.credential.description}</p>
-                    </div>
-                  )}
-
-                  {verifyMutation.data.credential.skills && (
-                    <div>
-                      <div className="text-sm text-muted-foreground mb-1">Skills</div>
-                      <p className="text-sm">{verifyMutation.data.credential.skills}</p>
-                    </div>
-                  )}
-
-                  <div>
-                    <h4 className="font-semibold mb-4">Blockchain Information</h4>
-                    <div className="space-y-4">
-                      <div>
-                        <div className="text-sm text-muted-foreground mb-2">Transaction Hash</div>
-                        <BlockchainHash hash={verifyMutation.data.credential.blockchainTxHash} truncate={false} />
-                      </div>
-                      <div>
-                        <div className="text-sm text-muted-foreground mb-2">Recipient Wallet</div>
-                        <WalletAddress address={verifyMutation.data.credential.recipientWallet} />
-                      </div>
-                    </div>
-                  </div>
-
+                  {/* Revoke info */}
                   {verifyMutation.data.credential.status === 'revoked' && verifyMutation.data.credential.revokedAt && (
                     <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg">
-                      <div className="text-sm font-medium text-destructive mb-1">
-                        This credential was revoked on {format(new Date(verifyMutation.data.credential.revokedAt), 'PPP')}
+                      <div className="text-sm font-semibold text-destructive mb-1">
+                        Revoked on {format(new Date(verifyMutation.data.credential.revokedAt), 'MMMM d, yyyy')}
                       </div>
                       {verifyMutation.data.credential.revokeReason && (
                         <div className="text-sm text-muted-foreground">
@@ -235,6 +228,29 @@ export default function Verify() {
                       )}
                     </div>
                   )}
+
+                  {/* Blockchain section */}
+                  <div className="space-y-4 pt-4 border-t border-border">
+                    <h4 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Blockchain Proof</h4>
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-2">Transaction Hash</div>
+                      <BlockchainHash hash={verifyMutation.data.credential.blockchainTxHash} truncate={false} />
+                    </div>
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-2">Recipient Wallet</div>
+                      <WalletAddress address={verifyMutation.data.credential.recipientWallet} />
+                    </div>
+                    <a
+                      href={EXPLORER_TX_URL(verifyMutation.data.credential.blockchainTxHash)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
+                      data-testid="link-view-explorer"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                      View on Monad Explorer
+                    </a>
+                  </div>
                 </div>
               )}
             </Card>
@@ -247,16 +263,14 @@ export default function Verify() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
           >
-            <Card className="p-8 border-destructive/50">
-              <div className="text-center space-y-4">
-                <XCircle className="h-16 w-16 text-destructive mx-auto" />
-                <div>
-                  <h3 className="text-2xl font-bold mb-2 text-destructive">Verification Failed</h3>
-                  <p className="text-muted-foreground">
-                    Unable to verify the credential. Please check your input and try again.
-                  </p>
-                </div>
+            <Card className="p-8">
+              <div className="flex flex-col items-center justify-center py-4 rounded-xl bg-muted border-2 border-border mb-4">
+                <XCircle className="h-12 w-12 text-muted-foreground mb-3" />
+                <div className="text-3xl font-black tracking-wide text-muted-foreground">NOT FOUND</div>
               </div>
+              <p className="text-center text-muted-foreground text-sm">
+                No credential found with this ID or transaction hash. Please check your input and try again.
+              </p>
             </Card>
           </motion.div>
         )}

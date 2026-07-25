@@ -10,6 +10,7 @@ import {
   Shield,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { WalletButton } from '@/components/wallet-button';
 
 const navigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
@@ -51,11 +52,12 @@ export function AppSidebar() {
           );
         })}
       </nav>
-      <div className="border-t border-border p-4">
-        <div className="rounded-lg bg-muted/30 p-4 space-y-2">
+      <div className="border-t border-border p-4 space-y-3">
+        <WalletButton />
+        <div className="rounded-lg bg-muted/30 p-3 space-y-1">
           <p className="text-xs font-semibold text-primary">Powered by Monad</p>
           <p className="text-xs text-muted-foreground">
-            High-performance blockchain for credential verification
+            High-performance EVM blockchain
           </p>
         </div>
       </div>

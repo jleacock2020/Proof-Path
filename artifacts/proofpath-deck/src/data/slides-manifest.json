@@ -123,16 +123,16 @@
     "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567816",
     "position": 16,
     "filepath": "src/pages/slides/Slide16Roadmap.tsx",
-    "title": "Roadmap",
-    "description": "Near, mid, and long-term milestones for ProofPath",
+    "title": "Vision & Business Model",
+    "description": "Shared trust layer vision and four revenue streams",
     "speakerNotes": ""
   },
   {
     "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567817",
     "position": 17,
     "filepath": "src/pages/slides/Slide17GetStarted.tsx",
-    "title": "Get Started with ProofPath",
-    "description": "Closing slide — three steps to get started on Monad",
+    "title": "Judge Q&A Prep",
+    "description": "Answers to the five most common judge questions",
     "speakerNotes": ""
   }
 ]
